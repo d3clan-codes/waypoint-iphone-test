@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10172e">
+  <meta name="description" content="Waypoint — thoughtful navigation and local discovery.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Waypoint">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/waypoint-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+  <title>Waypoint — Your World. Your Way.</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="Waypoint home">
+        <img src="assets/waypoint-logo.png" class="brand-mark" alt="Waypoint W Pin logo">
+        <span class="brand-copy"><strong>WAYPOINT</strong><small>YOUR WORLD. YOUR WAY.</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="connection-pill"><i></i><span id="connectionText">Map ready</span></span>
+        <button class="icon-button" id="themeButton" aria-label="Switch map theme" title="Switch map theme">☾</button>
+        <button class="icon-button" id="installButton" hidden aria-label="Install Waypoint" title="Install Waypoint">＋</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="home">
+      <section class="map-area" aria-label="Map">
+        <div id="map" role="application" aria-label="Interactive map"></div>
+        <div class="map-top-controls">
+          <div class="map-search-wrap">
+            <span class="search-icon">⌕</span>
+            <input id="destinationSearch" type="search" autocomplete="off" placeholder="Search places or addresses" aria-label="Search places or addresses">
+            <button id="clearSearch" class="clear-search" aria-label="Clear search" hidden>×</button>
+            <div id="searchSuggestions" class="suggestions" hidden></div>
+          </div>
+        </div>
+        <div class="map-control-stack">
+          <button class="map-control" id="locateButton" title="Find my location" aria-label="Find my location">◎</button>
+          <button class="map-control" id="tiltButton" title="Toggle map tilt" aria-label="Toggle map tilt">◇</button>
+          <button class="map-control" id="zoomInButton" title="Zoom in" aria-label="Zoom in">＋</button>
+          <button class="map-control" id="zoomOutButton" title="Zoom out" aria-label="Zoom out">−</button>
+        </div>
+        <div class="map-status-row">
+          <span class="map-status" id="gpsStatus"><span class="status-dot"></span> Location not started</span>
+          <span class="map-status attribution-note">Map data © OpenStreetMap contributors</span>
+        </div>
+        <div class="maneuver-banner" id="maneuverBanner" hidden>
+          <div class="maneuver-icon" id="maneuverIcon">↑</div>
+          <div class="maneuver-copy"><small>NEXT INSTRUCTION</small><strong id="maneuverText">Continue</strong><span id="maneuverDistance"></span></div>
+          <button id="endNavigationButton" class="quiet-button">End</button>
+        </div>
+      </section>
+
+      <aside class="side-panel" aria-label="Waypoint controls">
+        <div class="panel-heading">
+          <div><p class="eyebrow">PLAN YOUR JOURNEY</p><h1>Where to?</h1></div>
+          <span class="beta-tag">EARLY BUILD</span>
+        </div>
+        <div class="route-form">
+          <label class="field-label" for="originField">STARTING POINT</label>
+          <div class="field-row"><span class="field-marker origin-marker"></span><input id="originField" value="My location" aria-label="Starting point"></div>
+          <label class="field-label" for="destinationField">DESTINATION</label>
+          <div class="field-row"><span class="field-marker destination-marker"></span><input id="destinationField" placeholder="Enter an address or place" autocomplete="off" aria-label="Destination address"></div>
+          <div class="route-buttons">
+            <button class="primary-button" id="routeButton"> <span>↗</span> Get directions</button>
+            <button class="secondary-button" id="swapButton" title="Swap start and destination" aria-label="Swap start and destination">⇅</button>
+          </div>
+          <p class="helper-text" id="routeMessage">Allow location to calculate a route from where you are.</p>
+        </div>
+
+        <div class="panel-divider"></div>
+        <div class="section-heading"><div><p class="eyebrow">EXPLORE NEARBY</p><h2>Find your next stop</h2></div></div>
+        <div class="category-grid">
+          <button class="category-button" data-category="restaurant"><span>🍽️</span><b>Food</b></button>
+          <button class="category-button" data-category="cafe"><span>☕</span><b>Cafés</b></button>
+          <button class="category-button" data-category="cinema"><span>🎬</span><b>Movies</b></button>
+          <button class="category-button" data-category="park"><span>🌳</span><b>Parks</b></button>
+          <button class="category-button" data-category="sports centre"><span>⚽</span><b>Sports</b></button>
+          <button class="category-button" data-category="arcade"><span>🕹️</span><b>Arcades</b></button>
+        </div>
+        <div id="discoveryResults" class="discovery-results" hidden></div>
+
+        <div class="panel-divider"></div>
+        <div class="quick-info-grid">
+          <button class="info-card" id="weatherCard">
+            <span class="info-card-label">LOCAL WEATHER</span>
+            <span class="weather-main"><span id="weatherIcon">—</span><strong id="weatherTemp">--°</strong></span>
+            <span class="info-card-sub" id="weatherSummary">Tap to load forecast</span>
+          </button>
+          <div class="info-card speed-card">
+            <span class="info-card-label">GPS SPEED</span>
+            <span class="speed-main"><strong id="speedValue">—</strong><small>mph</small></span>
+            <span class="info-card-sub" id="speedSummary">Waiting for GPS</span>
+          </div>
+        </div>
+
+        <div class="panel-divider"></div>
+        <div class="section-heading"><div><p class="eyebrow">ON THE ROAD</p><h2>Community reports</h2></div><button id="allReportsButton" class="text-button">View all</button></div>
+        <div class="report-shortcuts">
+          <button data-report="Traffic" class="report-shortcut"><span>🚗</span>Traffic</button>
+          <button data-report="Hazard" class="report-shortcut"><span>⚠️</span>Hazard</button>
+          <button data-report="Breakdown" class="report-shortcut"><span>🛠️</span>Breakdown</button>
+        </div>
+        <p class="fine-print">Reports are stored on this device only in this prototype. They are not shared with other drivers.</p>
+      </aside>
+    </main>
+
+    <nav class="mobile-nav" aria-label="Main navigation">
+      <button class="mobile-nav-item active" data-panel="journey"><span>⌖</span><small>Map</small></button>
+      <button class="mobile-nav-item" data-panel="weather"><span>☼</span><small>Weather</small></button>
+      <button class="mobile-nav-item" data-panel="reports"><span>⚑</span><small>Reports</small></button>
+      <button class="mobile-nav-item" data-panel="assistant"><span>✧</span><small>Assistant</small></button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <section class="sheet" id="weatherSheet" hidden aria-labelledby="weatherSheetTitle">
+    <div class="sheet-scrim" data-close="weatherSheet"></div><div class="sheet-card"><div class="sheet-head"><div><p class="eyebrow">WEATHER SNAPSHOT</p><h2 id="weatherSheetTitle">Weather near you</h2></div><button class="close-button" data-close="weatherSheet" aria-label="Close">×</button></div><div id="weatherDetail" class="weather-detail"><p>Get your location to load local weather.</p></div></div>
+  </section>
+
+  <section class="sheet" id="reportsSheet" hidden aria-labelledby="reportsTitle">
+    <div class="sheet-scrim" data-close="reportsSheet"></div><div class="sheet-card"><div class="sheet-head"><div><p class="eyebrow">COMMUNITY SIGNAL</p><h2 id="reportsTitle">Road reports</h2></div><button class="close-button" data-close="reportsSheet" aria-label="Close">×</button></div><p class="sheet-description">Choose a report to save it on this device. It will not be visible to other people.</p><div class="report-grid"><button data-report="Traffic">🚗<b>Traffic</b></button><button data-report="Hazard">⚠️<b>Hazard</b></button><button data-report="Breakdown">🛠️<b>Breakdown</b></button><button data-report="Road work">🚧<b>Road work</b></button><button data-report="Road obstruction">⛔<b>Road obstruction</b></button></div><div id="savedReports" class="saved-reports"></div></div>
+  </section>
+
+  <section class="sheet" id="assistantSheet" hidden aria-labelledby="assistantTitle">
+    <div class="sheet-scrim" data-close="assistantSheet"></div><div class="sheet-card assistant-card"><div class="sheet-head"><div><p class="eyebrow">WAYPOINT COPILOT</p><h2 id="assistantTitle">How can I help?</h2></div><button class="close-button" data-close="assistantSheet" aria-label="Close">×</button></div><p class="sheet-description">This early build can help with basic app actions and weather. A full AI service is not connected yet.</p><div class="chat-log" id="chatLog"><div class="chat-bubble assistant-bubble">Hi! You can ask me to show the weather, help with a route, or find a nearby place.</div></div><form id="assistantForm" class="assistant-input-row"><input id="assistantInput" placeholder="Ask Waypoint…" autocomplete="off" aria-label="Ask Waypoint"><button type="button" id="voiceButton" class="voice-button" aria-label="Speak to Waypoint">🎙</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form><p id="voiceStatus" class="fine-print">Voice input depends on browser support and permission.</p></div></section>
+
+  <section class="sheet" id="routeSheet" hidden aria-labelledby="routeSheetTitle"><div class="sheet-scrim" data-close="routeSheet"></div><div class="sheet-card"><div class="sheet-head"><div><p class="eyebrow">YOUR JOURNEY</p><h2 id="routeSheetTitle">Route details</h2></div><button class="close-button" data-close="routeSheet" aria-label="Close">×</button></div><div id="routeDetails"></div></div></section>
+
+  <script src="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
