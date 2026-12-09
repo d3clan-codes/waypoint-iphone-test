@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#10172e">
   <meta name="description" content="Waypoint — thoughtful navigation and local discovery.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Waypoint">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest?v=3">
   <link rel="icon" href="assets/waypoint-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
   <title>Waypoint — Your World. Your Way.</title>
 </head>
 <body>
@@ -130,11 +131,11 @@
   </section>
 
   <section class="sheet" id="assistantSheet" hidden aria-labelledby="assistantTitle">
-    <div class="sheet-scrim" data-close="assistantSheet"></div><div class="sheet-card assistant-card"><div class="sheet-head"><div><p class="eyebrow">WAYPOINT COPILOT</p><h2 id="assistantTitle">How can I help?</h2></div><button class="close-button" data-close="assistantSheet" aria-label="Close">×</button></div><p class="sheet-description">This early build can help with basic app actions and weather. A full AI service is not connected yet.</p><div class="chat-log" id="chatLog"><div class="chat-bubble assistant-bubble">Hi! You can ask me to show the weather, help with a route, or find a nearby place.</div></div><form id="assistantForm" class="assistant-input-row"><input id="assistantInput" placeholder="Ask Waypoint…" autocomplete="off" aria-label="Ask Waypoint"><button type="button" id="voiceButton" class="voice-button" aria-label="Speak to Waypoint">🎙</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form><p id="voiceStatus" class="fine-print">Voice input depends on browser support and permission.</p></div></section>
+    <div class="sheet-scrim" data-close="assistantSheet"></div><div class="sheet-card assistant-card"><div class="sheet-head"><div><p class="eyebrow">WAYPOINT ASSISTANT · PREVIEW</p><h2 id="assistantTitle">How can I help?</h2></div><button class="close-button" data-close="assistantSheet" aria-label="Close">×</button></div><p class="sheet-description">This version has a built-in navigation helper, not a connected generative AI model yet. Try one of these actions:</p><div class="assistant-prompt-row"><button type="button" data-assistant-prompt="Find food nearby">🍽️ Find food</button><button type="button" data-assistant-prompt="What is the weather?">🌤️ Weather</button><button type="button" data-assistant-prompt="Where am I?">📍 My location</button><button type="button" data-assistant-prompt="Help me plan a route">🧭 Plan a route</button></div><div class="chat-log" id="chatLog"><div class="chat-bubble assistant-bubble">Hi! I can help with GPS, local weather, route planning, and nearby places. I’ll tell you clearly when a feature needs location permission or is not connected yet.</div></div><form id="assistantForm" class="assistant-input-row"><input id="assistantInput" placeholder="Ask Waypoint…" autocomplete="off" aria-label="Ask Waypoint"><button type="button" id="voiceButton" class="voice-button" aria-label="Speak to Waypoint">🎙</button><button class="send-button" type="submit" aria-label="Send message">↑</button></form><p id="voiceStatus" class="fine-print">Voice input depends on browser support and permission.</p></div></section>
 
   <section class="sheet" id="routeSheet" hidden aria-labelledby="routeSheetTitle"><div class="sheet-scrim" data-close="routeSheet"></div><div class="sheet-card"><div class="sheet-head"><div><p class="eyebrow">YOUR JOURNEY</p><h2 id="routeSheetTitle">Route details</h2></div><button class="close-button" data-close="routeSheet" aria-label="Close">×</button></div><div id="routeDetails"></div></div></section>
 
   <script src="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

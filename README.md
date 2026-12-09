@@ -16,7 +16,7 @@ This is a web/PWA prototype built for testing on an iPhone in Safari. It is not 
 - Current weather plus a seven-day forecast from Open-Meteo.
 - Local discovery search, with no ratings/prices asserted.
 - Local-only road report records (not shared with other users).
-- A basic command assistant UI, not a connected generative AI model.
+- A more useful built-in command helper with quick actions. It is still not a connected generative AI model.
 - PWA manifest, service worker, and Home Screen icon assets.
 
 ## Known limitations — read before testing
@@ -29,8 +29,10 @@ This is a web/PWA prototype built for testing on an iPhone in Safari. It is not 
 6. **Reports are private to this device.** They are not shared with a community backend.
 7. **The assistant is rule-based.** No general-purpose AI model is connected. Never put a private AI API key in browser JavaScript.
 8. **Search results are not ratings.** Photon/OSM-derived results do not automatically include trustworthy ratings, opening hours, or prices.
-9. The map, geocoder, routing and weather all require an internet connection. The service worker only caches the app shell.
-10. GPS requires HTTPS (or localhost during development) and explicit permission. On iPhone, use Safari and permit location for the site.
+9. The map, geocoder, routing and weather all require an internet connection. The service worker only caches the app shell; the cache version was bumped in this update so the new GPS, styles, and input fixes replace the earlier cached build.
+10. GPS requires HTTPS and explicit permission. On iPhone, open the published address in Safari, tap the target-shaped location button, and choose Allow. Keep the page open during this prototype test. If you previously chose Don’t Allow, change the site permission in iPhone Settings / Safari website permissions and reload.
+11. If the browser reports a location timeout, try again outdoors. If it says permission denied, check iPhone Settings → Privacy & Security → Location Services and Safari website permission. The app now clears a denied GPS watch so you can retry after changing settings.
+12. On iPhone, the app now uses 16px text inputs to prevent Safari’s automatic page zoom when you tap a text field.
 
 ## Test on iPhone
 

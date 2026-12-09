@@ -93,3 +93,56 @@ html,body{background:radial-gradient(ellipse at 8% 0%,#203b7028,transparent 34%)
   .primary-button,.category-button,.icon-button,.map-control{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
   .primary-button:active,.icon-button:active,.map-control:active{transform:scale(.97)}
 }
+
+
+/* iOS Safari zooms the page when a focused text input is smaller than 16px. */
+@media (max-width: 820px) {
+  input,
+  select,
+  textarea,
+  .assistant-input-row input,
+  .field-row input,
+  .map-search-wrap input {
+    font-size: 16px !important;
+    line-height: 1.25;
+  }
+}
+
+.assistant-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 6px 0 4px;
+}
+.assistant-prompt-row button {
+  border: 1px solid #48628e;
+  border-radius: 999px;
+  padding: 8px 10px;
+  color: #eaf4ff;
+  background: linear-gradient(120deg, #1b4460, #302e5b);
+  font: inherit;
+  font-size: 11px;
+  min-height: 36px;
+}
+.assistant-prompt-row button:active {
+  border-color: var(--cyan);
+  filter: brightness(1.15);
+}
+.user-location-marker {
+  position: relative;
+}
+.user-location-marker::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 2px solid #46cafa66;
+  border-radius: 50%;
+  animation: waypoint-gps-pulse 2s ease-out infinite;
+}
+@keyframes waypoint-gps-pulse {
+  0% { transform: scale(.65); opacity: .8; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .user-location-marker::after { animation: none; }
+}

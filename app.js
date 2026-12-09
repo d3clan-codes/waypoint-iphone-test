@@ -8,6 +8,10 @@
     darkMap: false,
     current: null,
     accuracy: null,
+    gpsStatus: 'idle',
+    gpsError: null,
+    gpsLastSuccessAt: 0,
+    gpsLastErrorAt: 0,
     speedMph: null,
     watchId: null,
     gpsMarker: null,
@@ -168,6 +172,7 @@
     state.map.on('load', () => {
       state.mapReady = true;
       addRouteLayer();
+      if (state.current) renderGpsMarker(true);
       updateConnection('Map ready', true);
     });
     state.map.on('error', (event) => {
@@ -222,66 +227,136 @@
     $('maneuverBanner').hidden = true;
   }
 
+  function stopGPSWatch() {
+    if (state.watchId !== null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(state.watchId);
+    }
+    state.watchId = null;
+  }
+
   function startGPS() {
     if (!('geolocation' in navigator)) {
-      toast('This browser does not provide location services. Try Safari on your iPhone.');
+      toast('This browser does not provide location services. Open Waypoint in Safari on your iPhone.');
+      setMessage('Location services are not available in this browser.');
       return;
     }
     if (!window.isSecureContext) {
-      toast('GPS requires a secure HTTPS website. Open the published HTTPS link.');
+      toast('Location requires the secure HTTPS Waypoint website.');
+      setMessage('Open the https:// Waypoint link in Safari to use GPS.');
       return;
     }
-    if (state.watchId !== null) {
-      toast('Live location is already on.');
+    if (state.watchId !== null && state.gpsStatus === 'active') {
+      if (state.current && state.mapReady) {
+        state.map.flyTo({ center: [state.current.lon, state.current.lat], zoom: 16, duration: 650 });
+      }
+      toast('Your live location is already on.');
       return;
     }
-    $('gpsStatus').innerHTML = '<span class="status-dot"></span> Requesting location…';
-    navigator.geolocation.getCurrentPosition(onPosition, onLocationError, {
-      enableHighAccuracy: true, timeout: 18000, maximumAge: 2000
-    });
-    state.watchId = navigator.geolocation.watchPosition(onPosition, onLocationError, {
-      enableHighAccuracy: true, timeout: 20000, maximumAge: 1500
-    });
+
+    // A failed watch must not block the user from trying again.
+    if (state.watchId !== null) stopGPSWatch();
+    state.gpsStatus = 'requesting';
+    state.gpsError = null;
+    $('gpsStatus').classList.remove('active');
+    $('gpsStatus').innerHTML = '<span class="status-dot"></span> Requesting GPS…';
+    $('speedValue').textContent = '—';
+    $('speedSummary').textContent = 'Waiting for GPS signal';
+    setMessage('Waiting for your iPhone to provide a GPS location. Keep Waypoint open and allow location access.');
+    updateConnection('Waiting for GPS', true);
+
+    try {
+      // watchPosition provides the first fix and continues updating as the user moves.
+      // Starting it directly from the button tap preserves iOS Safari's permission flow.
+      state.watchId = navigator.geolocation.watchPosition(
+        onPosition,
+        onLocationError,
+        { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
+      );
+    } catch (error) {
+      console.warn('Could not start GPS watch:', error);
+      state.gpsStatus = 'error';
+      setMessage('Waypoint could not start location tracking. Check Safari location permission and try again.');
+      toast('Could not start GPS. Check your iPhone location settings.', 5500);
+      updateConnection('GPS unavailable', false);
+    }
+  }
+
+  function renderGpsMarker(shouldCenter = false) {
+    if (!state.mapReady || !state.current || !window.maplibregl) return;
+    const point = [state.current.lon, state.current.lat];
+    if (!state.gpsMarker) {
+      const element = document.createElement('div');
+      element.className = 'user-location-marker';
+      element.innerHTML = '<span></span>';
+      state.gpsMarker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat(point).addTo(state.map);
+    } else {
+      state.gpsMarker.setLngLat(point);
+    }
+    if (shouldCenter) state.map.flyTo({ center: point, zoom: 15, duration: 950 });
   }
 
   function onPosition(position) {
     const coords = position.coords;
     const previous = state.current;
     state.current = { lat: coords.latitude, lon: coords.longitude, timestamp: position.timestamp };
-    state.accuracy = coords.accuracy;
+    state.accuracy = Number.isFinite(coords.accuracy) ? coords.accuracy : null;
+    state.gpsLastSuccessAt = Date.now();
+    state.gpsStatus = 'active';
+    state.gpsError = null;
     state.speedMph = Number.isFinite(coords.speed) && coords.speed >= 0 ? coords.speed * 2.236936 : null;
+
+    const accuracyText = state.accuracy === null ? '' : ` · ±${Math.round(state.accuracy)} m`;
     $('gpsStatus').classList.add('active');
-    $('gpsStatus').innerHTML = `<span class="status-dot"></span> GPS active · ±${Math.round(coords.accuracy)} m`;
+    $('gpsStatus').innerHTML = `<span class="status-dot"></span> GPS active${accuracyText}`;
     $('speedValue').textContent = state.speedMph === null ? '—' : String(Math.round(state.speedMph));
-    $('speedSummary').textContent = state.speedMph === null ? 'Speed not provided by GPS' : 'From device location sensor';
-    if (state.mapReady) {
-      if (!state.gpsMarker) {
-        const element = document.createElement('div');
-        element.className = 'user-location-marker';
-        element.innerHTML = '<span></span>';
-        state.gpsMarker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat([coords.longitude, coords.latitude]).addTo(state.map);
-      } else {
-        state.gpsMarker.setLngLat([coords.longitude, coords.latitude]);
-      }
-      if (!previous) state.map.flyTo({ center: [coords.longitude, coords.latitude], zoom: 15, duration: 950 });
+    $('speedSummary').textContent = state.speedMph === null ? 'Speed not supplied by this iPhone' : 'From device location sensor';
+    if (/^my location$/i.test($('originField').value.trim())) {
+      $('originField').value = 'My location';
     }
+
+    // Also handles the case where GPS returns before the map finishes loading.
+    renderGpsMarker(!previous);
     if ((!state.lastWeather || Date.now() - state.lastWeather > 12 * 60 * 1000) && Date.now() - state.lastWeatherAttemptAt > 12 * 60 * 1000) loadWeather(false);
     if (state.navActive && previous) updateNavigationProgress();
     updateConnection('GPS connected', true);
+    setMessage(`Your location is available${state.accuracy === null ? '' : ` (accuracy about ${Math.round(state.accuracy)} m)`}.`);
   }
 
   function onLocationError(error) {
-    let message = 'Could not get your location.';
-    if (error.code === 1) message = 'Location permission was denied. Allow Location in iPhone Settings for Safari.';
-    if (error.code === 2) message = 'Your iPhone could not determine a location. Try again outdoors.';
-    if (error.code === 3) message = 'Location request timed out. Tap the location button to retry.';
-    $('gpsStatus').innerHTML = '<span class="status-dot"></span> Location unavailable';
+    // Ignore a late timeout/unavailable callback if another GPS callback just succeeded.
+    if (state.gpsLastSuccessAt && Date.now() - state.gpsLastSuccessAt < 20000 && error.code !== 1) {
+      console.warn('Ignoring stale GPS error after a successful location fix:', error);
+      return;
+    }
+
+    let message = 'Waypoint could not get your location. Check that Location Services are enabled, then try again.';
+    if (error.code === 1) {
+      message = 'Location access is blocked. Open Waypoint in Safari, tap the Page Menu beside the address bar → Website Settings → Location → Allow. Also check iPhone Settings → Apps → Safari → Location. Then reload and tap the location button again.';
+      stopGPSWatch();
+      state.gpsStatus = 'denied';
+    } else if (error.code === 2) {
+      message = 'Your iPhone cannot get a location fix right now. Try again outdoors with a clear view of the sky.';
+      state.gpsStatus = 'error';
+    } else if (error.code === 3) {
+      message = 'GPS is taking too long. Keep Waypoint open, check that Location Services are on, and tap the location button to retry.';
+      state.gpsStatus = 'error';
+    } else {
+      state.gpsStatus = 'error';
+    }
+    state.gpsError = error.code || 'unknown';
     $('gpsStatus').classList.remove('active');
+    $('gpsStatus').innerHTML = '<span class="status-dot"></span> GPS needs attention';
     $('speedValue').textContent = '—';
-    $('speedSummary').textContent = 'Waiting for GPS';
+    $('speedSummary').textContent = 'Location has not been received';
     setMessage(message);
-    toast(message, 5000);
     updateConnection('GPS unavailable', false);
+
+    // Avoid repeated alerts if iOS reports the same watch error several times.
+    if (Date.now() - state.gpsLastErrorAt > 10000) {
+      toast(message, 6500);
+      state.gpsLastErrorAt = Date.now();
+    }
+    console.warn('Waypoint GPS error:', error.code, error.message);
   }
 
   function haversineMeters(a, b) {
@@ -335,22 +410,24 @@
       } catch (error) { toast(error.message || 'Could not find that destination.'); return; }
     }
 
-    if (!state.current) {
-      setMessage('Requesting your GPS location…');
-      startGPS();
-      toast('Allow location access, then tap Get directions again when your position appears.');
-      return;
-    }
-
-    let origin = state.current;
     const manualOrigin = $('originField').value.trim();
+    let origin = null;
     if (manualOrigin && !/^my location$/i.test(manualOrigin)) {
+      // Manual start points are a real fallback; they do not depend on GPS permission.
       setMessage('Looking up the starting point…');
       try {
         const originResults = await geocode(manualOrigin);
-        if (!originResults.length) throw new Error('Could not find that starting point.');
+        if (!originResults.length) throw new Error('Could not find that starting point. Try a fuller address.');
         origin = { lat: originResults[0].lat, lon: originResults[0].lon };
-      } catch (error) { toast(error.message); return; }
+      } catch (error) { toast(error.message); setMessage(error.message); return; }
+    } else {
+      if (!state.current) {
+        setMessage('Requesting your GPS location…');
+        startGPS();
+        toast('Allow location access. When your GPS status says active, tap Get directions again.');
+        return;
+      }
+      origin = state.current;
     }
 
     const destination = state.destination;
@@ -623,22 +700,48 @@
   }
 
   function assistantReply(prompt) {
-    const text = prompt.toLowerCase();
-    if (text.includes('weather') || text.includes('forecast')) {
-      if (!state.current) return 'Tap the location button first. Then open Weather and I can show local conditions.';
-      loadWeather(true); return 'I opened the local weather panel for your current location.';
+    const text = prompt.toLowerCase().trim();
+    const asksWeather = /\b(weather|forecast|rain|temperature|wind)\b/.test(text);
+    const asksTime = /\b(time|clock)\b/.test(text);
+    const asksLocation = /\b(where am i|my location|current location|where are we)\b/.test(text);
+    const asksRoute = /\b(route|directions?|navigate|destination|how long|eta|arrival)\b/.test(text);
+    const asksCafe = /\b(cafe|caf[eé]|coffee|coffee shop)\b/.test(text);
+    const asksFood = /\b(food|restaurant|restaurants|eat|lunch|dinner|pizza|sushi|italian|burger)\b/.test(text);
+    const asksMovies = /\b(movie|movies|cinema|theater|theatre)\b/.test(text);
+    const asksSports = /\b(sport|sports|basketball|soccer|tennis|gym)\b/.test(text);
+    const asksPark = /\b(park|parks|hiking|trail)\b/.test(text);
+    const asksArcade = /\b(arcade|arcades|gaming)\b/.test(text);
+
+    if (asksLocation) {
+      if (!state.current) return 'I do not have your location yet. Tap the target-shaped location button on the map and allow location access. Keep Waypoint open until the GPS status changes to “GPS active.”';
+      const accuracy = state.accuracy ? ` The reported accuracy is about ${Math.round(state.accuracy)} metres.` : '';
+      return `Waypoint has your current coordinates: ${state.current.lat.toFixed(5)}, ${state.current.lon.toFixed(5)}.${accuracy} This is a GPS estimate, not a verified street address.`;
     }
-    if (text.includes('route') || text.includes('direction') || text.includes('destination')) {
-      return state.destination ? `Your selected destination is ${state.destination.name}. Tap Get directions to calculate a road route.` : 'Search for a destination first, then tap Get directions.';
+    if (asksWeather) {
+      if (!state.current) return 'To show weather for where you are, first tap the map’s location button and wait for “GPS active.” You can also set a starting location manually for route planning.';
+      loadWeather(true);
+      return 'I’m opening the current weather and seven-day forecast for your latest GPS position. The forecast panel will show temperature, wind, humidity, and rain chances.';
     }
-    if (text.includes('food') || text.includes('restaurant') || text.includes('coffee') || text.includes('cafe')) {
-      if (!state.current) return 'Tap the location button, then choose Food or Cafés under Explore Nearby.';
-      discover(text.includes('coffee') || text.includes('cafe') ? 'cafe' : 'restaurant');
-      return 'I searched nearby places. Check the results in Explore Nearby.';
+    if (asksTime) return `Your iPhone’s local time is ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+    if (asksRoute) {
+      if (state.route) {
+        const summary = state.route.trip.summary || state.route.leg.summary || {};
+        return `A road route is loaded for ${state.destination?.name || 'your selected destination'}. The route is about ${formatDistance(summary.length || 0)} and the estimate is ${formatDuration(summary.time || 0)}. These prototype directions are not guaranteed for real-world driving.`;
+      }
+      if (state.destination) return `Your selected destination is ${state.destination.name}. Tap “Get directions” to request a road route. If you do not want to share GPS, enter a starting address in the Starting Point field first.`;
+      return 'First search for a destination. You can start from your GPS location or type a starting address manually, then tap “Get directions.”';
     }
-    if (text.includes('time')) return `Your device's local time is ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
-    if (text.includes('help')) return 'Use Search to choose a destination, allow GPS, then tap Get directions. Nearby categories can help you find places around your current location.';
-    return 'This prototype has a basic command assistant, not a connected generative AI model yet. Try asking about weather, time, food, or directions.';
+    if (asksCafe || asksFood || asksMovies || asksSports || asksPark || asksArcade) {
+      if (!state.current) return 'Nearby search needs your location. Tap the location button, allow access, and wait for “GPS active.” Then I can search around that position.';
+      const category = asksCafe ? 'cafe' : asksFood ? 'restaurant' : asksMovies ? 'cinema' : asksSports ? 'sports centre' : asksPark ? 'park' : 'arcade';
+      discover(category);
+      const categoryName = category === 'sports centre' ? 'sports centres' : `${category}s`;
+      return `I’ve started a nearby search for ${categoryName} around your latest GPS position. Look under “Explore Nearby” for the results, then tap a result to select it as your destination. Search results may be incomplete because they depend on OpenStreetMap place data.`;
+    }
+    if (/\b(hello|hi|hey)\b/.test(text)) return 'Hey! I can help with Waypoint’s built-in features: current location, weather, route planning, and nearby food, cafés, movies, sports, parks, or arcades. What are you trying to do?';
+    if (/\b(help|what can you do|commands)\b/.test(text)) return 'I can check the device time, explain your GPS status, open local weather, start a nearby-place search, and help you prepare a route. Try “Where am I?”, “Find coffee nearby”, or “What is the weather?”.';
+
+    return 'I’m sorry—that question is beyond this build. The current assistant is a small built-in command helper, not a connected generative AI model, so it cannot understand and answer general questions reliably yet. A real AI copilot needs a secure server connection to an AI service; its secret key must never be placed in this public website code.';
   }
 
   $('assistantForm').addEventListener('submit', (event) => {
@@ -650,6 +753,13 @@
     input.value = '';
     const reply = assistantReply(message);
     setTimeout(() => appendChat(reply), 180);
+  });
+
+  document.querySelectorAll('[data-assistant-prompt]').forEach((button) => {
+    button.addEventListener('click', () => {
+      $('assistantInput').value = button.dataset.assistantPrompt || '';
+      $('assistantForm').requestSubmit();
+    });
   });
 
   $('voiceButton').addEventListener('click', () => {
@@ -752,4 +862,10 @@
 
   initializeMap();
   renderReports();
+
+  // MapLibre needs a resize notification after iOS viewport/orientation changes.
+  window.addEventListener('resize', () => { if (state.mapReady) state.map.resize(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.current && state.mapReady) state.map.resize();
+  });
 })();
